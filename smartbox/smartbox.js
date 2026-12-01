@@ -635,15 +635,30 @@ function smartBox(smart_box_id, data_path, options = {}) {
   }
 
   /**
+   * Returns true when every token is an ontology ID, with or without a prefix.
+   * Examples: "1200761", "NANDO:1200761", "MONDO:0000004 1200762".
+   * @param {string} str - The input string.
+   * @returns {boolean}
+   */
+  function isIdentifierQuery(str) {
+    const normalized = cleanSpecialChars(str).normalize('NFKC').toLowerCase().trim();
+    if (!normalized) return false;
+
+    return normalized.split(/\s+/).every((token) => {
+      return /^\d+$/.test(token) || /^[a-z][a-z0-9]*:\d+$/.test(token);
+    });
+  }
+
+  /**
    * Determines whether the input string should be treated as English based on the content and the language setting.
+   * Identifier queries follow the page language whether or not a prefix such as "NANDO:" is present.
    * @param {string} str - The input string.
    * @returns {boolean} - True if the input string should be treated as English, otherwise false.
    */
   function isEnglish(str) {
     const lang = document.documentElement.lang;
-    const isNumericOnly = /^\d+(\s+\d+)*$/.test(str);
 
-    if (isNumericOnly) {
+    if (isIdentifierQuery(str)) {
       return lang === 'en';
     }
 
