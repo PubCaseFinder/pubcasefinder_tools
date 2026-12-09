@@ -240,8 +240,6 @@ function smartBox(smart_box_id, data_path, options = {}) {
     const containsFullWidth = isFullWidth(trimmedInputValue);
     const searchValue = normalizeString(trimmedInputValue);
 
-    const isNumericInput = /^[0-9０-９]+$/.test(searchValue);
-
     let minLength;
     if (containsFullWidth) {
       // Full-width characters (numeric)
@@ -261,36 +259,19 @@ function smartBox(smart_box_id, data_path, options = {}) {
       .filter((keyword) => keyword !== '')
       .map(cleanSpecialChars);
 
-    if (isNumericInput) {
-      localResults = searchInLocalData(diseases, currentKeywords, true);
+    localResults = searchInLocalData(diseases, currentKeywords);
 
-      if (localResults.length === 0 && api_url) {
-        fetchFromAPI(searchValue).then((results) => {
-          if (results.length === 0 && include_no_match) {
-            displayResults([], true, true, max_results);
-          } else {
-            apiResults = results;
-            displayResults(results, true, true, max_results);
-          }
-        });
-      } else {
-        displayResults(localResults, false, true, max_results);
-      }
+    if (localResults.length === 0 && api_url) {
+      fetchFromAPI(searchValue).then((results) => {
+        if (results.length === 0 && include_no_match) {
+          displayResults([], true, max_results);
+        } else {
+          apiResults = results;
+          displayResults(results, true, max_results);
+        }
+      });
     } else {
-      localResults = searchInLocalData(diseases, currentKeywords);
-
-      if (localResults.length === 0 && api_url) {
-        fetchFromAPI(searchValue).then((results) => {
-          if (results.length === 0 && include_no_match) {
-            displayResults([], true, false, max_results);
-          } else {
-            apiResults = results;
-            displayResults(results, true, false, max_results);
-          }
-        });
-      } else {
-        displayResults(localResults, false, false, max_results);
-      }
+      displayResults(localResults, false, max_results);
     }
   }
 
@@ -307,15 +288,9 @@ function smartBox(smart_box_id, data_path, options = {}) {
    * Displays keyword suggestions in the suggestion box.
    * @param {Array} results - The list of keyword suggestions.
    * @param {boolean} [fromAPI=false] - Whether the results are from an API call.
-   * @param {boolean} [onlyNumeric=false] - Whether the results are numeric only.
    * @param {number} [maxResults] - The maximum number of suggestions to display.
    */
-  function displayResults(
-    results,
-    fromAPI = false,
-    onlyNumeric = false,
-    maxResults
-  ) {
+  function displayResults(results, fromAPI = false, maxResults) {
     const totalHits = results.length;
     let limitedResults = results;
     if (typeof maxResults === 'number') {
@@ -323,11 +298,7 @@ function smartBox(smart_box_id, data_path, options = {}) {
     }
 
     let suggestionsHtml = '';
-    const lang = document.documentElement.lang;
-    let isEng = isEnglish(currentKeywords.join(' '));
-    if (onlyNumeric) {
-      isEng = lang === 'en' ? true : false;
-    }
+    const isEng = usesEnglishList();
 
     if (include_no_match) {
       suggestionsHtml += createKeywordSuggestion();
@@ -393,7 +364,7 @@ function smartBox(smart_box_id, data_path, options = {}) {
    * Creates the HTML for a keyword suggestion item.
    * @param {Object} disease - The disease object containing keyword data.
    * @param {number} index - The index of the suggestion item.
-   * @param {boolean} isEng - Whether the input language is English.
+   * @param {boolean} isEng - Whether the page language uses the English names.
    * @param {string} suggestionsHtml - The current HTML string for the suggestions.
    * @returns {string} - The HTML string for the suggestion item.
    */
@@ -565,8 +536,7 @@ function smartBox(smart_box_id, data_path, options = {}) {
             keyword: originalInputValue,
           };
           
-          const lang = document.documentElement.lang;
-          const isEng = isEnglish(originalInputValue);
+          const isEng = usesEnglishList();
           const selectedLabel = isEng ? diseaseInfo.label_en : diseaseInfo.label_ja;
           inputElement.value = selectedLabel;
         }
@@ -635,36 +605,22 @@ function smartBox(smart_box_id, data_path, options = {}) {
   }
 
   /**
-   * Determines whether the input string should be treated as English based on the content and the language setting.
-   * @param {string} str - The input string.
-   * @returns {boolean} - True if the input string should be treated as English, otherwise false.
+   * Japanese pages use the Japanese names. Every other page language uses the English names.
+   * @returns {boolean}
    */
-  function isEnglish(str) {
-    const lang = document.documentElement.lang;
-    const isNumericOnly = /^\d+(\s+\d+)*$/.test(str);
-
-    if (isNumericOnly) {
-      return lang === 'en';
-    }
-
-    const cleanedStr = cleanSpecialChars(str);
-    const englishPattern = /^[A-Za-z0-9\s:]+$/;
-    return englishPattern.test(normalizeString(cleanedStr));
+  function usesEnglishList() {
+    return document.documentElement.lang !== 'ja';
   }
 
   /**
-   * Search based on partial match or similarity and return results sorted by score
+   * Search based on partial match or similarity and return results sorted by score.
+   * The ID column is always included. Name columns follow the page language.
    * @param {Array} diseases - Array of data loaded from TSV
    * @param {Array} keywords - Array of user input keywords
-   * @param {boolean} [onlyNumeric=false] - Used for numeric-only cases (following original implementation)
    * @returns {Array} Matching results sorted by descending score
    */
-  function searchInLocalData(diseases, keywords, onlyNumeric = false) {
-    const lang = document.documentElement.lang;
-    let isEng = isEnglish(keywords.join(' '));
-    if (onlyNumeric) {
-      isEng = lang === 'en' ? true : false;
-    }
+  function searchInLocalData(diseases, keywords) {
+    const isEng = usesEnglishList();
 
     const matchedResults = [];
 
